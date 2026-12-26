@@ -136,3 +136,13 @@ details { margin-top: 14px; } summary { min-height: 44px; display: flex; align-i
 #abilities button { pointer-events: auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 5px 14px 5px 6px; border-radius: 24px; background: var(--gold); font-size: 14.5px; }
 #abilities img { width: 34px; height: 34px; border-radius: 50%; }
 @media (orientation: landscape) { #abilities { right: auto; left: max(10px, env(safe-area-inset-left)); justify-items: start; } }
+
+/* ---------- gra na kilku telefonach ---------- */
+#btn_room { position: absolute; right: max(10px, env(safe-area-inset-right)); top: calc(var(--head, 120px) + 8px); min-height: 40px; max-width: 46vw; padding: 0 12px; border-radius: 24px; background: #fff; color: var(--ink); font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#btn_room.mine { background: var(--gold); } #btn_room.lost { background: #b5301f; color: #fff; } #btn_room[hidden], #room_in[hidden], #room_out[hidden], #room_name_box[hidden] { display: none; }
+@media (orientation: landscape) { #btn_room { right: auto; left: max(10px, env(safe-area-inset-left)); top: calc(var(--head, 60px) + 56px); } }
+.field { display: block; font-weight: 650; font-size: 14px; margin-top: 12px; }
+#dlg_room input { width: 100%; min-height: 48px; margin-top: 4px; padding: 0 12px; border: 2px solid #93a7a9; border-radius: 10px; background: #fff; color: var(--ink); font: 650 17px system-ui, sans-serif; user-select: text; -webkit-user-select: text; }
+.join { display: flex; gap: 8px; margin-top: 6px; } .join input { flex: 1; min-width: 0; margin: 0 !important; text-transform: uppercase; letter-spacing: .18em; text-align: center; } .join button { width: auto; flex: none; margin: 0; padding: 0 18px; }
+#room_big { font-size: 34px; font-weight: 800; letter-spacing: .16em; text-align: center; margin: 8px 0 0; user-select: text; -webkit-user-select: text; }
+#room_seats .row { width: 100%; border: 2.5px solid transparent; } #room_seats .row.mine { border-color: var(--gold); } #slots button small.name { display: block; font-size: 11px; line-height: 1; max-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -20,6 +20,17 @@ Podmień pliki w folderze projektu na nowe (swoje grafiki w `assets/` zostaw) i 
 git add -A && git commit -m "Nowa wersja" && git push
 ```
 
+## Gra na kilku telefonach
+Potrzebny jest mały darmowy serwer w Cloudflare. Bez niego gra działa jak zwykle, na jednym telefonie.
+1. Cloudflare > Workers & Pages: utwórz Workera „Hello World” o nazwie `poklad12`.
+2. Cloudflare > D1 SQL database > Create Database: utwórz bazę `poklad12`.
+3. Worker `poklad12` > Bindings > Add binding > D1 database: nazwa zmiennej `DB`, baza `poklad12`.
+4. Worker > Edit code: skasuj wszystko, wklej cały plik `server/worker.js`, naciśnij Deploy.
+5. Otwórz adres Workera. Powinno być „Serwer gry działa”.
+6. Wpisz ten adres w `data/server.js` i zaktualizuj repozytorium.
+
+W grze: menu > „Gra na kilku telefonach”. Pokój nieużywany przez 14 dni znika.
+
 ## Tura
 - **Krok A, karta:** nowi wrogowie na wejściach (chmura, księżyc), ruch wrogów o 1 krok po złotej ścieżce, żetony mistrzostwa (czajnik, komiks). Po 6 kartach rundy odkrywa się kartę przygody.
 - **Krok B, ruch:** tyle ruchów, ile tornad. Wróg zatrzymuje ruch i zostaje odkryty.
@@ -33,6 +44,9 @@ i wszystko na planszy (ołówek u góry) możesz poprawić ręcznie.
 |---|---|
 | `data/game-data.js` | wszystkie dane: sekcje, drzwi, strony planszy ze ścieżkami, przygody, karty, wrogowie, stanowiska, karty potencjału |
 | `assets/` | Twoje grafiki, nazwy plików w `assets/README.md` |
+| `data/server.js` | adres serwera do gry na kilku telefonach |
+| `server/worker.js` | serwer pokoi (Cloudflare Worker + D1) |
+| `js/net.js` | łączność z pokojem |
 | `js/state.js` | silnik tury A, B, C, siła, ulepszenia, UNDO, zapis |
 | `js/scene.js` | widok 3D, kamera, dotyk |
 | `js/assets.js` | loader grafik z zastępczymi bryłami |

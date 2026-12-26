@@ -339,36 +339,55 @@ export class Game {
     } catch { /* brak lub uszkodzony zapis: zostaje nowa gra */ }
   }
   save() {
-    if (this.practice) return;            // samouczek nie rusza zapisanej gry
+    if (this.practice || this.net) return;            // gra w pokoju zapisuje się na serwerze, a samouczek nie rusza zapisanej gry
     try { this.storage.setItem(KEY, JSON.stringify({ state: this.state, history: this.history })); this.saveOk = true; } catch { this.saveOk = false; }
   }
   // change(s) zmienia kopię stanu i dopisuje komunikaty do s.log
   // tag: rodzaj zdarzenia (dźwięk i animacja); frames: kolejne obrazy planszy przy karcie rundy
-  commit(change, tag = 'tap') {
+  // who: czyj to ruch. 'turn' = gracz, na którego czeka gra, 'any' = każdy przy stole, liczba = konkretny pionek
+  commit(change, tag = 'tap', who = 'turn') {
+    if (!this.permits(who === 'turn' ? this.waitsFor(this.state) : who)) return false;
     const next = copy(this.state); next.log = []; this.frames = [];
     if (change(next) === false) return false;
     settle(next);
     if (next.mode === 'digital') toReveal(next).forEach((e) => { e.open = true; next.log.push(`Odkryty wróg: siła ${e.power}.`); });
     this.history.push(this.state);
     if (this.history.length > UNDO_LIMIT) this.history.shift();
-    this.state = next; this.tag = tag; this.emit();
+    this.state = next; this.tag = tag; this.share({ tag, frames: this.frames }); this.emit();
     return true;
   }
+  get canUndo() { const h = this.history; return h.length > 0 && (!this.net || !!this.practice || this.net.may(this.waitsFor(h[h.length - 1]))); }
   undo() {
-    if (!this.history.length) return false;
-    this.state = this.history.pop(); this.frames = []; this.tag = 'tap'; this.emit(); return true;
+    if (!this.canUndo) return false;
+    this.state = this.history.pop(); this.frames = []; this.tag = 'tap'; this.share({ tag: 'tap', undo: true }); this.emit(); return true;
+  }
+  // ---------- gra na kilku telefonach ----------
+  waitsFor(s) { return s.offers.length ? s.offers[0] : s.active; }
+  permits(who) { return !this.net || !!this.practice || this.net.may(who) || (this.net.denied(who), false); }
+  share(extra) { if (this.net && !this.practice) this.net.send(this.state, extra); }
+  get myTurn() { return !this.net || !!this.practice || this.net.may(this.waitsFor(this.state)); }
+  // net: { may(kto), denied(kto), send(stan, dodatki) }. Gra z tego telefonu czeka w spokoju na powrót.
+  enterRoom(net, state) {
+    if (!this.net) this.offline = { state: this.state, history: this.history, fresh: this.fresh };
+    this.net = net; this.fresh = false; this.history = []; this.receive(state, { tag: 'start' }, true);
+  }
+  leaveRoom() { if (!this.net) return; this.net = null; ({ state: this.state, history: this.history, fresh: this.fresh } = this.offline); this.frames = []; this.tag = 'start'; this.emit(); }
+  receive(state, extra = {}, first = false) {
+    migrate(state); if (!valid(state)) return false;
+    if (extra.undo) this.history.pop(); else if (!first) { this.history.push(this.state); if (this.history.length > UNDO_LIMIT) this.history.shift(); }
+    this.state = state; this.frames = Array.isArray(extra.frames) ? extra.frames : []; this.tag = extra.tag || 'tap'; this.emit(); return true;
   }
   beginPractice(state) { this.practice = { state: this.state, history: this.history }; this.state = state; this.history = []; this.frames = []; this.tag = 'start'; this.emit(); }
   endPractice() {
     if (!this.practice) return;
     ({ state: this.state, history: this.history } = this.practice); this.practice = null; this.frames = []; this.tag = 'start'; this.emit();
   }
-  restart(setup) { this.commit((s) => { const n = newState(setup); Object.keys(s).forEach((k) => delete s[k]); Object.assign(s, n); }, 'start'); }
+  restart(setup) { this.commit((s) => { const n = newState(setup); Object.keys(s).forEach((k) => delete s[k]); Object.assign(s, n); }, 'start', 'any'); }
   // przed pierwszą kartą: pionek wybiera jeden z dwóch centralnych pokoi
   get choosingStart() { return this.state.started === false && this.state.step === 'A'; }
   switchStart(i) {
     const rooms = D.deck_rooms.filter((r) => r.start).map((r) => r.id);
-    return this.choosingStart && this.commit((s) => { const x = s.slots[i]; x.room = rooms[(rooms.indexOf(x.room) + 1) % rooms.length]; s.log.push(`${D.slot_profiles[i].name} startuje w sekcji ${x.room}.`); }, 'move');
+    return this.choosingStart && this.commit((s) => { const x = s.slots[i]; x.room = rooms[(rooms.indexOf(x.room) + 1) % rooms.length]; s.log.push(`${D.slot_profiles[i].name} startuje w sekcji ${x.room}.`); }, 'move', i);
   }
 
   // ---------- odczyt ----------
@@ -423,9 +442,9 @@ export class Game {
   has(rule) { return hasRule(this.state, rule); }
   armored(e) { return isArmored(this.state, e); }
   get activeRules() { return this.adventure.cards.slice(0, this.state.chapter + 1).flatMap((c) => (c.rule ? [c.rule] : [])); }
-  reachable() { const s = this.state; return ((s.step === 'B' && s.moves_left > 0) || s.glide === 1) && !this.busy ? exits(this.me, this.me.room) : []; }
+  reachable() { const s = this.state; return this.myTurn && ((s.step === 'B' && s.moves_left > 0) || s.glide === 1) && !this.busy ? exits(this.me, this.me.room) : []; }
   callable() {
-    const s = this.state; if (s.step !== 'C' || this.busy || s.glide) return [];
+    const s = this.state; if (s.step !== 'C' || this.busy || s.glide || !this.myTurn) return [];
     const range = 1 + bonus(this.me, 'range');
     return s.slots.flatMap((x, i) => { const d = distance(x, x.room, this.me.room); return x.in_play && i !== s.active && d >= 1 && d <= range ? [i] : []; });
   }
@@ -509,7 +528,7 @@ export class Game {
     }
     return [];
   }
-  abilities() { return this.me.upgrades.filter(Boolean).map((id) => by(D.upgrade_cards, id)).filter((u) => u.use && this.options(u.use).length); }
+  abilities() { return !this.myTurn ? [] : this.me.upgrades.filter(Boolean).map((id) => by(D.upgrade_cards, id)).filter((u) => u.use && this.options(u.use).length); }
   useCard(use, { enemy, room: to, card, ids } = {}) {
     const list = this.options(use); if (!list.length) return false;
     if (enemy !== undefined && !list.some((o) => o.enemy?.id === enemy && o.room === to)) return false;
@@ -534,14 +553,14 @@ export class Game {
   }
 
   // ---------- ręczna korekta (tylko tryb z pudełkiem) ----------
-  fix(change) { return this.companion && this.commit(change); }
+  fix(change) { return this.companion && this.commit(change, 'tap', 'any'); }
   // wskazanie, co jest na odkrytym żetonie; bez parametrów zostaje wylosowany
   revealEnemy(id, aspect, power) { return this.fix((s) => { const e = by(s.enemies, id); if (!e) return false; if (aspect) { e.aspect = aspect; e.power = power; } e.open = true; s.log.push(`Odkryty wróg: siła ${e.power}.`); }); }
   // figurki i żetony przygód: kind = 'courier' | 'boss', r = sekcja albo null (zdjęcie z planszy)
   fixFigure(kind, r) { return this.fix((s) => { const l = D.boss.loop; s[kind] = r === null ? null : kind === 'boss' ? { room: r, prev: l[(Math.max(0, l.indexOf(r)) + l.length - 1) % l.length], mask: s.boss?.mask ?? true } : { room: r }; s.log.push(`${kind === 'boss' ? 'Szef' : 'Paczka'}: ${r === null ? (kind === 'boss' ? 'zdjęty z planszy' : 'zdjęta z planszy') : `sekcja ${r}`}.`); }); }
   fixMask() { return this.fix((s) => { if (!s.boss) return false; s.boss.mask = !s.boss.mask; s.log.push(s.boss.mask ? 'Szef ma maskę.' : 'Szef nie ma maski.'); }); }
   fixCannon() { return this.fix((s) => { if (!s.cannon) return false; s.cannon.fixed = !s.cannon.fixed; s.cannon.done = false; s.log.push(s.cannon.fixed ? 'Armata naprawiona.' : 'Armata zepsuta.'); }); }
-  setMode(mode) { return this.commit((s) => { if (s.mode === mode) return false; s.mode = mode; s.log.push(mode === 'companion' ? 'Tryb z pudełkiem: możesz wszystko poprawiać ręcznie.' : 'Tryb cyfrowy.'); }); }
+  setMode(mode) { return this.commit((s) => { if (s.mode === mode) return false; s.mode = mode; s.log.push(mode === 'companion' ? 'Tryb z pudełkiem: możesz wszystko poprawiać ręcznie.' : 'Tryb cyfrowy.'); }, 'tap', 'any'); }
   fixTrack(id, d) { return this.fix((s) => { const n = s[id] + d; if (n < 0 || n > D[id].max) return false; s.log.push(id === 'track_progress' ? `Postęp: ${n}.` : `Zagrożenie: ${n}.`); if (id === 'track_threat') addThreat(s, d); else if (d > 0) addProgress(s, ['token']); else { s.fields[s.fields.findLastIndex(Boolean)] = null; s.track_progress = n; } }); }
   fixMarker(v) { return this.fix((s) => { const n = clamp(Math.round(v), 1, D.track_threat.max); if (n === s.threat_marker) return false; s.threat_marker = n; s.log.push(`Próg zagrożenia: ${n}.`); }); }
   fixRings(i, d) { return this.fix((s) => { const n = clamp(s.slots[i].rings + d, 0, D.RINGS_MAX); if (n === s.slots[i].rings) return false; s.slots[i].rings = n; s.log.push(`${D.slot_profiles[i].name}: tornada ${n}.`); }); }

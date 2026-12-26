@@ -5,6 +5,7 @@ import { BoardScene } from './scene.js';
 import { symbolURL, symbolsURL } from './symbols.js';
 import { play, soundOn, toggleSound } from './sound.js';
 import { LESSON, practiceState } from './tutorial.js';
+import { Room } from './net.js';
 import { advise, nextTip, TIPS } from './hints.js';
 import { ALL_ASSETS, PATHS, loadImage, status as assetStatus } from './assets.js';
 
@@ -13,6 +14,7 @@ let storage = { getItem: () => null, setItem: () => { throw new Error('brak loca
 try { if (window.localStorage) storage = window.localStorage; } catch { /* przeglądarka blokuje zapis */ }
 
 const game = new Game(storage);
+let room = null, hosting = false, turnKey = '', wasMine = true, ruleDue = false;   // pokój do gry na kilku telefonach
 const INK = '#17303a';
 const SHAPES = {
   cone: '<path d="M12 3 21 20H3z"/>', sphere: '<circle cx="12" cy="12" r="9"/>',
@@ -351,6 +353,7 @@ async function addToRoom(r) {
 function mainAction() {
   const s = game.state;
   if (game.result) return ['Nowa gra', openSetup];
+  if (!fixing && !game.myTurn) return [s.offers.length ? `${turnName()} wybiera kartę` : `Teraz gra: ${turnName()}`, () => say(waitText())];
   if (s.offers.length) return [`${pawn(s.offers[0]).name}: karta potencjału`, choosePotential];
   if (fixing) return [`Sekcja ${game.me.room}: dodaj…`, () => addToRoom(game.me.room)];
   if (game.toReveal.length) return ['Odkryj żeton wroga', revealNext];
@@ -363,6 +366,7 @@ function mainAction() {
 function hint() {
   const s = game.state;
   if (fixing) return 'Korekta: dotknij sekcji, wroga lub pionka.';
+  if (!game.myTurn) return game.result ? '' : waitText();
   if (game.busy) return '';
   if (s.step === 'A') {
     if (game.choosingStart) return 'Dotknij pionka, by zmienić jego pokój startowy, albo odkryj kartę.';
@@ -394,10 +398,10 @@ $('btn_sound').onclick = () => { toggleSound(); soundLabel(); };
 const soundLabel = () => { $('btn_sound').textContent = `Dźwięki: ${soundOn() ? 'włączone' : 'wyłączone'}`; };
 $('btn_menu').onclick = async () => {
   if (coach) return nudge();
-  tipsLabel(); flyLabel();
+  tipsLabel(); flyLabel(); $('btn_phones').hidden = !room?.available; $('btn_learn2').hidden = !!game.net;
   $('rules_story').innerHTML = [`<p><b>${game.adventure.name}:</b> cel ${game.adventure.goal}, próg zagrożenia ${game.adventure.threat_limit}.</p>`, ...game.activeRules.map((t) => `<p>${t}</p>`)].join('');
   soundLabel();
-  $('save_info').textContent = game.saveOk ? 'Stan gry zapisuje się sam na tym urządzeniu.' : 'Uwaga: ta przeglądarka nie pozwala na zapis. Po zamknięciu strony gra zniknie.';
+  $('save_info').textContent = game.saveOk ? game.net ? `Gra zapisuje się w pokoju ${room.code}.` : 'Stan gry zapisuje się sam na tym urządzeniu.' : 'Uwaga: ta przeglądarka nie pozwala na zapis. Po zamknięciu strony gra zniknie.';
   $('btn_mode').textContent = game.companion ? 'Przełącz: tylko w telefonie' : 'Przełącz: z pudełkiem na stole';
   $('assets_sum').textContent = 'sprawdzam…'; $('dlg_menu').showModal();
   await Promise.all(ALL_ASSETS.map(loadImage));
@@ -441,11 +445,16 @@ function renderSetup() {
 function openSetup() {
   adventure = game.state.adventure; players = game.state.slots.map((x) => x.in_play);
   $('setup_cancel').hidden = game.fresh; document.querySelector(`[name=mode][value=${game.state.mode}]`).checked = true;
-  renderSetup(); $('dlg_menu').close(); $('dlg_setup').showModal();
+  renderSetup(); $('dlg_menu').close(); $('btn_learn').hidden = $('btn_phones2').hidden = !!game.net || hosting; $('btn_phones2').hidden ||= !room?.available;
+  if (!$('dlg_setup').open) $('dlg_setup').showModal();
 }
 $('btn_restart').onclick = openSetup;
-$('btn_start').onclick = () => { fixing = false; game.fresh = false; game.restart({ mode: document.querySelector('[name=mode]:checked').value, players: [...players], first, adventure }); $('dlg_setup').close(); scene?.flyIn();
-  const a = game.adventure.cards[0]; if (a.rule) showCard({ no: game.adventure.name, name: a.name, text: a.rule, note: '', image: symbolURL({ adventure_4: 'foe', adventure_5: 'parcel', adventure_6: 'mask' }[game.adventure.id] || 'goal', INK), art: PATHS.card(a.id) });
+$('btn_start').onclick = () => {
+  const setup = { mode: document.querySelector('[name=mode]:checked').value, players: [...players], first, adventure };
+  if (hosting) { const g = new Game({ getItem: () => null, setItem() {} }); g.restart(setup); $('dlg_setup').close(); return hostRoom(g.state); }   // gra z tego telefonu zostaje nietknięta
+  fixing = false; game.fresh = false; game.restart(setup); $('dlg_setup').close(); scene?.flyIn(); startRule();
+};
+const startRule = () => { ruleDue = false; const a = game.adventure.cards[0]; if (a.rule && game.state.chapter === 0) showCard({ no: game.adventure.name, name: a.name, text: a.rule, note: '', image: symbolURL({ adventure_4: 'foe', adventure_5: 'parcel', adventure_6: 'mask' }[game.adventure.id] || 'goal', INK), art: PATHS.card(a.id) });
 };
 $('btn_learn').onclick = $('btn_learn2').onclick = startLesson;
 // zwykłe przyciski zamiast formularzy: podgląd pliku w aplikacjach blokuje formularze
@@ -470,7 +479,7 @@ function openTip(id, { text, room = null, mark = null }) {
   scene?.point(room);
 }
 function drawTips(s) {
-  const off = !tipsOn || !!coach || fixing || !!playing || game.fresh;   // fresh: czeka okno Nowa gra
+  const off = !tipsOn || !!coach || fixing || !!playing || game.fresh || !game.myTurn;   // fresh: czeka okno Nowa gra
   $('btn_hint').hidden = off || !!game.result; if (off) return closeTip(false);
   if (tipOpen && tipState === s) return;
   tipState = s; const t = !game.result && nextTip(game, seen); if (t) openTip(t.id, t);
@@ -539,7 +548,8 @@ function render(s, animate = true) {
   [...$('slots').children].forEach((b, i) => {
     const x = s.slots[i], n = x.upgrades.filter(Boolean).length;
     b.hidden = !x.in_play; b.setAttribute('aria-pressed', i === s.active); b.classList.toggle('call', callable.includes(i));
-    b.innerHTML = `${shape(pawn(i))}<span>${x.rings}${callable.includes(i) ? ' <small>wezwij</small>' : n ? ` <small>+${n}</small>` : ''}</span>`;
+    b.innerHTML = `${shape(pawn(i))}<span>${x.rings}${callable.includes(i) ? ' <small>wezwij</small>' : n ? ` <small>+${n}</small>` : ''}${game.net && room.who(i) ? `<small class="name"></small>` : ''}</span>`;
+    const tagName = b.querySelector('.name'); if (tagName) tagName.textContent = room.who(i);
     b.setAttribute('aria-label', `${pawn(i).name}, tornada ${x.rings}, ulepszenia ${n}${callable.includes(i) ? ', wezwij wsparcie' : ''}`);
   });
   $('slots').style.gridTemplateColumns = `repeat(${s.slots.filter((x) => x.in_play).length}, 1fr)`;
@@ -550,12 +560,12 @@ function render(s, animate = true) {
   $('chapter_name').textContent = D.chapter_names[c.index];
   $('chapter_pips').innerHTML = Array.from({ length: c.per }, (_, i) => `<i${i < c.card ? ' class="on"' : ''}></i>`).join('');
   $('chapter_pips').setAttribute('aria-label', `Karty w rozdziale: ${c.card} z ${c.per}`);
-  $('btn_main').textContent = mainAction()[0]; $('btn_undo').disabled = !game.history.length;
+  $('btn_main').textContent = mainAction()[0]; $('btn_undo').disabled = !game.canUndo;
   const view = { layout: game.layout, armored: game.has('armored') }, frames = animate ? game.frames : [];
   const finish = () => {
     say([...s.log, hint()].filter(Boolean).join(' '));
     scene?.sync(s, { ...view, reachable: fixing ? [] : game.reachable(), callable, picked: picked() }, animate);
-    drawAbilities(); ending(s); if (coach) coachProgress(); drawTips(s);
+    drawAbilities(); ending(s); if (coach) coachProgress(); drawTips(s); roomTurn(s);
   };
   playId++; playing = 0; game.frames = []; $('abilities').replaceChildren(); if (s !== tipState) closeTip();
   const tag = game.tag; game.tag = null;
@@ -586,7 +596,95 @@ const fit = () => { document.body.style.setProperty('--foot', `${$('bottom').off
   if (scene) scene.deckOnly = extra > 0;
   scene?.resize({ top: $('top').offsetHeight, bottom: $('bottom').offsetHeight + extra }); };
 addEventListener('resize', fit); new ResizeObserver(fit).observe($('bottom')); new ResizeObserver(fit).observe($('top')); fit();
-if (game.fresh) openSetup();
+
+// ---------- gra na kilku telefonach ----------
+const turnSeat = () => game.waitsFor(game.state);
+const turnName = () => room?.who(turnSeat()) || pawn(turnSeat()).name;
+const waitText = () => (!room?.mine.length ? 'Wybierz postać, żeby grać: dotknij kodu pokoju.' : game.state.offers.length ? `${turnName()} wybiera kartę potencjału.` : `Teraz gra: ${turnName()}. Możesz oglądać planszę i podpowiadać.`);
+let seatKey = '';
+const toast = (t) => { say(t); setTimeout(() => { if ($('status').textContent === t) render(game.state, false); }, 3500); };
+room = new Room(storage, {
+  state(state, extra) {
+    const was = game.state, chapter = was.chapter; fixing = false;
+    if ($('dlg_pick').open) $('dlg_pick').close(); if ($('dlg_foe')?.open) $('dlg_foe').close();
+    if (!game.receive(state, extra)) return roomGone('Ten pokój używa innej wersji gry. Odświeżcie stronę na wszystkich telefonach.');
+    // ktoś odkrył kartę przygody: nową zasadę musi przeczytać każdy
+    const c = state.chapter > chapter && state.adventure === was.adventure && game.adventure.cards[state.chapter];
+    if (extra.tag === 'start') startRule();
+    if (c?.rule) showCard({ no: `${D.chapter_names[state.chapter]} się zaczyna`, name: c.name, text: c.rule, note: '', image: symbolURL('goal', INK), art: PATHS.card(c.id) });
+  },
+  seats() { const k = JSON.stringify(room.seats); if (k === seatKey) return drawRoomPill(); seatKey = k; if (!playing) render(game.state, false); if ($('dlg_room').open) renderRoom(); },
+  status() { drawRoomPill(); if ($('dlg_room').open) renderRoom(); },
+  gone() { roomGone('Tego pokoju już nie ma. Wracasz do gry na tym telefonie.'); },
+  clash() { toast('Ktoś był szybszy, więc pokazuję aktualny stan gry.'); },
+});
+const net = { may: (who) => (who === 'any' ? room.mine.length > 0 : room.may(who)), denied: () => toast(waitText()), send: (state, extra) => room.send(state, extra) };
+function roomGone(text) { room.leave(); game.leaveRoom(); if ($('dlg_room').open) $('dlg_room').close(); toast(text); if (game.fresh) openSetup(); }
+function drawRoomPill() {
+  const b = $('btn_room'); b.hidden = !game.net; if (!game.net) return;
+  const mine = game.myTurn && room.mine.includes(turnSeat()) && !game.result;
+  b.className = !room.online ? 'lost' : mine ? 'mine' : ''; b.textContent = !room.online ? 'Brak połączenia…' : !room.mine.length ? `${room.code}: wybierz postać` : mine ? `${room.code}: twoja tura` : room.code;
+}
+function roomTurn(s) {
+  drawRoomPill(); if (!game.net) { turnKey = ''; return; }
+  const key = `${turnSeat()}|${s.offers.length}|${s.step === 'A'}`, mine = room.mine.includes(turnSeat());
+  if (turnKey && key !== turnKey && mine && !wasMine && !game.result) { play('reward'); try { navigator.vibrate?.([90, 60, 90]); } catch { /* brak wibracji */ } say(`Twoja tura, ${room.name || 'graczu'}! ${$('status').textContent}`); }
+  turnKey = key; wasMine = mine;
+}
+function renderRoom() {
+  const on = !!game.net; $('room_out').hidden = on; $('room_in').hidden = !on; $('room_close').textContent = on ? (room.mine.length ? 'Gramy' : 'Tylko oglądam') : 'Zamknij'; $('room_close').className = on ? 'main' : '';
+  $('room_info').textContent = !on ? 'Każdy gra swoją postacią na własnym telefonie, także na odległość.' : room.online ? 'Pokój gotowy. Podaj innym ten kod:' : 'Brak połączenia z internetem. Próbuję ponownie…';
+  if (!on) return; $('room_big').textContent = room.code;
+  $('room_seats').replaceChildren(...D.slot_profiles.flatMap((p, i) => {
+    if (!game.state.slots[i].in_play) return [];
+    const x = room.seats[i], b = rowButton({ title: p.name, text: x ? (x.me ? 'grasz ty (dotknij, by zwolnić)' : `gra: ${x.name}`) : 'wolna', profile: p }); b.classList.toggle('mine', !!x?.me);
+    b.onclick = () => takeSeat(i); return [b];
+  }));
+}
+async function takeSeat(i) {
+  const x = room.seats[i]; room.setName($('room_name').value);
+  if (!room.name) { $('room_info').textContent = 'Najpierw wpisz swoje imię.'; return $('room_name').focus(); }
+  if (x && !x.me) {                 // np. komuś padł telefon
+    const a = await pick(`${pawn(i).name}: gra ${x.name}`, 'Przejąć tę postać? Zrób to tylko za zgodą tej osoby.', [{ value: 'yes', title: 'Przejmij postać', symbol: 'arrows', color: INK }], 'Zostaw'); if (!a) return;
+  }
+  try { if (!await room.seat(i, !x?.me, !!x && !x.me)) $('room_info').textContent = 'Ktoś właśnie wziął tę postać.'; } catch { $('room_info').textContent = 'Nie udało się. Sprawdź internet i spróbuj ponownie.'; }
+}
+function openRoom() { for (const d of ['dlg_menu', 'dlg_setup']) if ($(d).open) $(d).close(); $('room_name').value = room.name; renderRoom(); if (!$('dlg_room').open) $('dlg_room').showModal(); }
+async function hostRoom(start) {
+  hosting = false; openRoom(); $('room_info').textContent = 'Zakładam pokój…'; $('btn_host').disabled = true;
+  try { await room.create(start); ruleDue = true; game.enterRoom(net, start); renderRoom(); } catch { $('room_info').textContent = 'Nie udało się założyć pokoju. Sprawdź internet i spróbuj ponownie.'; }
+  $('btn_host').disabled = false;
+}
+async function joinRoom(code) {
+  code = code.trim().toUpperCase(); if (!/^[A-Z]{5}$/.test(code)) { $('room_info').textContent = 'Kod ma 5 liter, np. KARTA.'; return; }
+  $('room_info').textContent = 'Szukam pokoju…';
+  try { const state = await room.join(code); if (!state) { $('room_info').textContent = `Nie ma pokoju ${code}. Sprawdź litery.`; return false; } ruleDue = state.chapter === 0 && !state.started; game.enterRoom(net, state); renderRoom(); return true; }
+  catch { $('room_info').textContent = 'Brak połączenia. Spróbuj ponownie.'; }
+}
+$('dlg_room').addEventListener('close', () => { if (ruleDue && game.net) { scene?.flyIn(); startRule(); } });
+$('btn_phones').onclick = $('btn_phones2').onclick = $('btn_room').onclick = openRoom;
+$('btn_host').onclick = () => { room.setName($('room_name').value); if (!room.name) { $('room_info').textContent = 'Najpierw wpisz swoje imię.'; return $('room_name').focus(); } hosting = true; $('dlg_room').close(); openSetup(); };
+$('dlg_setup').addEventListener('close', () => setTimeout(() => { if (!$('dlg_setup').open) hosting = false; }, 50));
+$('btn_join').onclick = () => { room.setName($('room_name').value); joinRoom($('room_code').value); };
+$('room_code').onkeydown = $('room_name').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); if (e.target.id === 'room_code') $('btn_join').click(); else e.target.blur(); } };
+$('room_name').onchange = () => { room.setName($('room_name').value); if (game.net && room.name) room.mine.forEach((i) => room.seat(i, true).catch(() => {})); };
+$('btn_leave').onclick = async () => {
+  if (!await pick('Wyjść z pokoju?', 'Możesz wrócić tym samym kodem. Twoje postacie będą wolne.', [{ value: 'yes', title: 'Wychodzę', symbol: 'back', color: INK }], 'Zostaję')) return;
+  await Promise.all(room.mine.map((i) => room.seat(i, false).catch(() => {}))); room.leave(); game.leaveRoom(); $('dlg_room').close(); if (game.fresh) openSetup();
+};
+const roomLink = () => `${location.origin}${location.pathname}?pokoj=${room.code}`;
+$('btn_invite').onclick = async () => {
+  const text = `Dołącz do gry, kod pokoju: ${room.code}`;
+  try { if (navigator.share) return await navigator.share({ title: 'Pokład 12', text, url: roomLink() }); await navigator.clipboard.writeText(`${text}\n${roomLink()}`); $('room_info').textContent = 'Zaproszenie skopiowane. Wklej je w wiadomości.'; }
+  catch (e) { if (e?.name !== 'AbortError') $('room_info').textContent = `Wyślij ten adres: ${roomLink()}`; }
+};
+// wejście z zaproszenia albo powrót do pokoju po zamknięciu gry
+const invited = (new URLSearchParams(location.search).get('pokoj') || '').toUpperCase();
+if (invited) history.replaceState(null, '', location.pathname + location.hash);
+if (room.available && (invited || room.last)) {
+  const code = invited || room.last; openRoom(); $('room_code').value = code;
+  joinRoom(code).then((ok) => { if (ok && room.mine.length) $('dlg_room').close(); if (ok === false && !invited) { room.keep('deck12_room', null); $('dlg_room').close(); if (game.fresh) openSetup(); } });
+} else if (game.fresh) openSetup();
 
 if (location.protocol === 'https:' && document.querySelector('link[rel=manifest]')) navigator.serviceWorker?.register('sw.js').catch(() => {});
 window.__proto = { game, get scene() { return scene; }, get playing() { return playing; } }; // do podglądu w konsoli

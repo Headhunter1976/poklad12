@@ -39,6 +39,7 @@
 
 <div id="abilities"></div>
 <button id="btn_hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 14.5A6 6 0 1 1 15.5 14.5c-.7.6-1 1.2-1 2h-5c0-.8-.3-1.4-1-2z"/></svg>Co teraz?</button>
+<button id="btn_room" hidden></button>
 <section id="tip" role="status" hidden><p id="tip_text"></p><button id="tip_ok">Jasne</button></section>
 
 <section id="coach" aria-live="polite" hidden>
@@ -75,6 +76,7 @@
 <dialog id="dlg_setup" aria-labelledby="setup_title">
   <h2 id="setup_title">Nowa gra</h2>
   <button id="btn_learn">Pierwszy raz? Samouczek (1 minuta)</button>
+  <button type="button" id="btn_phones2">Gra na kilku telefonach</button>
   <fieldset><legend>Przygoda</legend><div id="setup_adventure"></div></fieldset>
   <fieldset><legend>Kto gra? (2 do 4 stanowisk)</legend><div id="setup_players"></div></fieldset>
   <fieldset><legend>Kto zaczyna?</legend><div id="setup_first"></div></fieldset>
@@ -86,9 +88,28 @@
   <button type="button" data-close id="setup_cancel">Anuluj</button>
 </dialog>
 
+<dialog id="dlg_room" aria-labelledby="room_title">
+  <h2 id="room_title">Gra na kilku telefonach</h2>
+  <p class="sub" id="room_info"></p>
+  <label class="field" id="room_name_box">Twoje imię<input id="room_name" maxlength="14" autocomplete="off" enterkeyhint="done"></label>
+  <div id="room_out">
+    <button type="button" id="btn_host" class="main">Załóż pokój</button>
+    <p class="sub">albo wejdź do pokoju kogoś innego:</p>
+    <div class="join"><input id="room_code" maxlength="5" placeholder="KOD" aria-label="Kod pokoju" autocomplete="off" autocapitalize="characters" spellcheck="false"><button type="button" id="btn_join">Dołącz</button></div>
+  </div>
+  <div id="room_in">
+    <p id="room_big"></p>
+    <button type="button" id="btn_invite">Wyślij zaproszenie</button>
+    <p class="sub">Kim grasz? Dotknij postaci. Możesz wziąć więcej niż jedną.</p>
+    <div id="room_seats"></div>
+    <button type="button" id="btn_leave">Wyjdź z pokoju</button>
+  </div>
+  <button type="button" data-close class="main" id="room_close">Gramy</button>
+</dialog>
 <dialog id="dlg_menu" aria-labelledby="menu_title">
   <h2 id="menu_title">Menu</h2>
   <button id="btn_restart">Nowa gra</button>
+  <button id="btn_phones">Gra na kilku telefonach</button>
   <button id="btn_mode"></button>
   <button id="btn_learn2">Samouczek</button>
   <button id="btn_sound"></button>
