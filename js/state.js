@@ -210,7 +210,7 @@ function strengthOf(s) {
   const me = s.slots[s.active], far = bonus(me, 'throw') ? s.enemies.filter((e) => e.open && room(r).neighbors.includes(e.room)) : [];
   const parts = s.slots.flatMap((x, i) => {
     if (!x.in_play || x.room !== r) return [];
-    // [ZAŁOŻENIE] przy karcie „Celny rzut” premie za wrogów obok liczą się tylko jej właścicielowi
+    // [PUDEŁKO] karta potencjału zmienia zasady tylko swojemu właścicielowi, więc premie za wrogów obok liczą się tylko jemu
     const seen = i === s.active ? [...foes, ...far] : foes, is = (a) => seen.some((e) => e.open && (e.boss ? D.boss.aspects.includes(a) : e.aspect === a));
     let value = x.rings + (seen.length >= 2 ? bonus(x, 'crowd') : 0);
     D.enemy_aspects.forEach((a) => { if (is(a.id)) value += bonus(x, a.id); });
@@ -223,7 +223,7 @@ function strengthOf(s) {
     beatable: done ? [] : [...foes, ...far].filter((e) => e.open && !isArmored(s, e)),
     trapped: hatchHere(s, r, 'trap') && hasRule(s, 'trap') ? foes.filter((e) => e.open && e.power === D.ARMORED_POWER).map((e) => e.id) : [],
     closes: hatchHere(s, r, 'entry') && hasRule(s, 'close_hatch'),
-    cannon: !s.cannon || r !== D.CANNON_ROOM ? null : !s.cannon.fixed ? (hasRule(s, 'repair') ? 'repair' : null) : hasRule(s, 'refire') ? 'fire' : null,
+    cannon: !s.cannon || r !== D.CANNON_ROOM ? null : !s.cannon.fixed ? (hasRule(s, 'repair') ? 'repair' : null) : hasRule(s, 'refire') && !s.cannon.done ? 'fire' : null,
     steal: !!s.boss?.mask && hasRule(s, 'steal_mask') && room(r).neighbors.includes(s.boss.room) };
 }
 // Najlepszy domyślny wybór: jak najwięcej wrogów, bo każdy to jedno pole toru.
@@ -243,7 +243,7 @@ function finishTurn(s, { fire, steal }) {
   }
   if (st.closes) { s.hatches.rooms = s.hatches.rooms.filter((x) => x !== r); s.log.push(`Klapa w sekcji ${r} zamknięta!`); }
   if (st.cannon && fire) {
-    if (st.cannon === 'repair') { s.cannon.fixed = true; s.log.push('Armata naprawiona!'); }
+    if (st.cannon === 'repair') { s.cannon.fixed = true; s.log.push('Armata naprawiona!'); } else s.cannon.done = true;   // po karcie D tylko jeden strzał
     const hit = enemiesIn(s, fire); s.enemies = s.enemies.filter((e) => e.room !== fire);
     hit.forEach((e) => s.pool.push(`${e.aspect}-${e.power}`)); shuffle(s, s.pool);
     s.log.push(`Strzał w sekcję ${fire}: znika wrogów ${hit.length}.`);
@@ -540,7 +540,7 @@ export class Game {
   // figurki i żetony przygód: kind = 'courier' | 'boss', r = sekcja albo null (zdjęcie z planszy)
   fixFigure(kind, r) { return this.fix((s) => { const l = D.boss.loop; s[kind] = r === null ? null : kind === 'boss' ? { room: r, prev: l[(Math.max(0, l.indexOf(r)) + l.length - 1) % l.length], mask: s.boss?.mask ?? true } : { room: r }; s.log.push(`${kind === 'boss' ? 'Szef' : 'Paczka'}: ${r === null ? (kind === 'boss' ? 'zdjęty z planszy' : 'zdjęta z planszy') : `sekcja ${r}`}.`); }); }
   fixMask() { return this.fix((s) => { if (!s.boss) return false; s.boss.mask = !s.boss.mask; s.log.push(s.boss.mask ? 'Szef ma maskę.' : 'Szef nie ma maski.'); }); }
-  fixCannon() { return this.fix((s) => { if (!s.cannon) return false; s.cannon.fixed = !s.cannon.fixed; s.log.push(s.cannon.fixed ? 'Armata naprawiona.' : 'Armata zepsuta.'); }); }
+  fixCannon() { return this.fix((s) => { if (!s.cannon) return false; s.cannon.fixed = !s.cannon.fixed; s.cannon.done = false; s.log.push(s.cannon.fixed ? 'Armata naprawiona.' : 'Armata zepsuta.'); }); }
   setMode(mode) { return this.commit((s) => { if (s.mode === mode) return false; s.mode = mode; s.log.push(mode === 'companion' ? 'Tryb z pudełkiem: możesz wszystko poprawiać ręcznie.' : 'Tryb cyfrowy.'); }); }
   fixTrack(id, d) { return this.fix((s) => { const n = s[id] + d; if (n < 0 || n > D[id].max) return false; s.log.push(id === 'track_progress' ? `Postęp: ${n}.` : `Zagrożenie: ${n}.`); if (id === 'track_threat') addThreat(s, d); else if (d > 0) addProgress(s, ['token']); else { s.fields[s.fields.findLastIndex(Boolean)] = null; s.track_progress = n; } }); }
   fixMarker(v) { return this.fix((s) => { const n = clamp(Math.round(v), 1, D.track_threat.max); if (n === s.threat_marker) return false; s.threat_marker = n; s.log.push(`Próg zagrożenia: ${n}.`); }); }

@@ -267,7 +267,7 @@ async function call(i) {
 async function finishTurn(ids) {
   const s = game.state, st = game.strength, extra = {};
   if (!s.glide && game.me.upgrades.includes('upg_glide')) return game.stepC(ids);   // najpierw oczyszczanie, potem dodatkowy ruch
-  if (st.cannon) {
+  if (st.cannon === 'repair' || (st.cannon && s.enemies.some((e) => !ids.includes(e.id)))) {
     const left = s.enemies.filter((e) => !ids.includes(e.id)), rooms = [...new Set(left.map((e) => e.room))].sort((a, b) => a - b);
     const options = rooms.map((r) => { const n = left.filter((e) => e.room === r).length; return { value: r, title: `Sekcja ${r}`, text: `znika wrogów: ${n}`, symbol: 'cannon', color: '#b5301f' }; });
     if (st.cannon === 'repair' && !rooms.length) options.push({ value: D.CANNON_ROOM, title: 'Napraw i strzel na wiwat', symbol: 'cannon' });
@@ -358,7 +358,7 @@ function mainAction() {
   if (s.step === 'B') return ['Zakończ ruch', () => game.endMove()];
   if (s.glide === 1) return ['Zostań i zakończ turę', () => finishTurn([])];
   const st = game.strength, ids = picked(), caught = st.trapped.filter((x) => !ids.includes(x)).length, gain = ids.filter((x) => x !== 'boss').length + caught + st.mastery + st.item;
-  return [ids.length ? `Pokonaj ${ids.length === 1 && ids[0] === 'boss' ? 'szefa' : ids.length}: siła ${sumOf(ids)} z ${st.total}` : caught ? `Uwięź ${caught}: postęp +${gain}` : gain ? `${st.item ? `Weź ${game.adventure.item.name.toLowerCase()}` : 'Zbierz żetony'}: postęp +${gain}` : st.cannon === 'repair' ? 'Napraw armatę i strzel' : st.cannon ? 'Strzel z armaty' : st.closes ? 'Zamknij klapę' : st.steal ? 'Zabierz maskę szefowi' : 'Zakończ turę', () => finishTurn(ids)];
+  return [ids.length ? `Pokonaj ${ids.length === 1 && ids[0] === 'boss' ? 'szefa' : ids.length}: siła ${sumOf(ids)} z ${st.total}` : caught ? `Uwięź ${caught}: postęp +${gain}` : gain ? `${st.item ? `Weź ${game.adventure.item.name.toLowerCase()}` : 'Zbierz żetony'}: postęp +${gain}` : st.cannon === 'repair' ? 'Napraw armatę i strzel' : st.cannon && s.enemies.length ? 'Strzel z armaty' : st.closes ? 'Zamknij klapę' : st.steal ? 'Zabierz maskę szefowi' : 'Zakończ turę', () => finishTurn(ids)];
 }
 function hint() {
   const s = game.state;

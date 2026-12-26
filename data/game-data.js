@@ -121,13 +121,12 @@ export const adventures = [
     cards: [                                        // [PUDEŁKO]
       { id: 'adventure_4_a', name: 'Karta przygody A', symbols: [], rules: ['double_event'],
         rule: 'Karty rundy z chmurą i księżycem wprowadzają podwójną liczbę wrogów.' },
-      // [ZAŁOŻENIE] kolor widać tylko na odkrytych żetonach, więc zakryte wtedy stoją
+      // Kolor widać tylko na odkrytych żetonach, więc zakryci wrogowie przy ruchu kolorami stoją
       { id: 'adventure_4_b', name: 'Karta przygody B', symbols: ['cloud*3', 'moon', 'advance_heart', 'cannon', 'advance_cannon'] },
       { id: 'adventure_4_c', name: 'Karta przygody C', symbols: ['cloud*2', 'moon*2', 'advance_mind'], rules: ['repair'],
         rule: 'Kto pierwszy zakończy turę przy armacie (sekcja 3), naprawia ją i strzela: z wybranej sekcji znikają wszyscy wrogowie, ale bez postępu. Jeśli nie zdążycie przed kartą D, przegrywacie!' },
-      // [ZAŁOŻENIE] po karcie D można strzelać za każdym razem, gdy ktoś kończy turę przy armacie
       { id: 'adventure_4_d', name: 'Karta przygody D', symbols: ['advance', 'boom'], rules: ['refire'],
-        rule: 'Naprawiona armata strzela, gdy ktoś kończy turę w jej pokoju.' },
+        rule: 'Naprawiona armata ma jeszcze jeden strzał. Odda go ten, kto zakończy turę w jej pokoju i się na to zdecyduje.' },
     ],
   },
   {

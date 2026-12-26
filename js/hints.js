@@ -58,6 +58,7 @@ function rate(g, r, steps, near) {
   const help = beat.length > g.bestOf(alone.beatable, alone.total).length && helpers.length;
   const why = alone.cannon === 'repair' ? 'naprawisz tam armatę, a to pilne'
     : alone.trapped.length ? 'pułapka uwięzi wroga w pancerzu'
+    : alone.cannon === 'fire' && s.enemies.length && !beat.length ? 'oddasz stamtąd ostatni strzał z armaty'
     : beat.includes('boss') ? 'razem pokonacie szefa'
     : closer > 0 && !beat.length ? 'zaniesiesz paczkę bliżej celu'
     : beat.length ? `${help ? 'z pomocą kolegów pokonasz' : 'pokonasz'} tam ${foesWord(beat.length)}${urgent ? ', który jest o krok od celu' : ''}`.replace(/(\d+ wrogów), który jest/, '$1, a ktoś z nich jest')

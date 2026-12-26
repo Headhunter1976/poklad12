@@ -30,9 +30,7 @@ i wszystko na planszy (ołówek u góry) możesz poprawić ręcznie.
 
 ## Czego nie ma w instrukcji
 W `data/game-data.js` znacznik `[PUDEŁKO]` oznacza wartości z instrukcji, a `[ZAŁOŻENIE]` wartości robocze:
-- czy przy karcie „Celny rzut” premie za wrogów z sąsiednich pokoi liczą się też pozostałym pionkom,
-- jak idą zakryci wrogowie po karcie D w Przygodzie 3 i przy ruchu „kolorami” w Przygodzie 4,
-- ile razy można strzelać z armaty po karcie D w Przygodzie 4.
+- jak idą zakryci wrogowie po karcie D w Przygodzie 3.
 
 ## Co gdzie zmieniać
 | Plik | Co zawiera |
