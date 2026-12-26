@@ -9,6 +9,7 @@ Listę znalezionych plików pokazuje w grze Menu > Grafiki.
 | `sections/section_01` ... `section_12` | podłoga sekcji; grafika wypełnia prostokąt, skosy burty ją przycinają | 512x512 |
 | `pawns/slot_1` ... `slot_4` | pionek jako stojąca figurka, PNG z przezroczystym tłem, stopy przy dolnej krawędzi | 512x768 |
 | `tokens/mastery` | żeton mistrzostwa (wycinany w koło) | 256x256 |
+| `tokens/goal` | pole celu na końcu ścieżki (koło, PNG z przezroczystym tłem) | 256x256 |
 | `tokens/courier` (paczka), `tokens/boss_mask`, `tokens/boss_plain`, `tokens/cannon_broken`, `tokens/cannon_fixed` | figurki z przygód 4-6, PNG z przezroczystym tłem | 512x640 |
 | `tokens/hatch_entry`, `tokens/hatch_trap` | otwarta klapa i klapa-pułapka (kwadrat) | 256x256 |
 | `tokens/item_scroll` | zwój z Przygody 1, PNG z przezroczystym tłem | 256x256 |

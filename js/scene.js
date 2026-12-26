@@ -232,6 +232,7 @@ export class BoardScene {
       this.pads[from] = { pad, ring, pos: V(b[0], FLOOR_Y, b[1]) };
       const sign = this.mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ map: cached('goal', () => canvasTexture(128, (c, z) => drawSymbol(c, 'goal', z, '#ffd98a'))), transparent: true }), { shadow: false }); sign.receiveShadow = false;
       this.turner(sign, b[0], FLOOR_Y + 0.075, b[1], 0, this.deck);
+      this.skin(PATHS.goal(), (t) => { sign.material = new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }); sign.scale.setScalar(1.34); });
     });
     entries.forEach((e) => { const { mid } = this.edge(e); strip(mid, center(e.room)); });
     const X0 = -4.8, Z0 = -8.2, w = 9.6, h = 14.5, K = 140, cv = document.createElement('canvas'); cv.width = w * K; cv.height = h * K;
@@ -293,7 +294,8 @@ export class BoardScene {
     const halo = this.mesh(new THREE.RingGeometry(0.4, 0.5, 40), new THREE.MeshBasicMaterial({ color: '#ffd24a' }), { parent: g, shadow: false }); halo.rotation.x = -Math.PI / 2; halo.position.y = 0.03; halo.receiveShadow = false;
     roll.position.y = 0.5; this.turners.push(g); this.pickable(g, 'item', 0);
     D.adventures.filter((a) => a.item).forEach((a) => this.skin(PATHS.item(a.item.id), (t) => {
-      roll.visible = false; const c = this.mesh(new THREE.PlaneGeometry(0.8, 0.8), mat('#ffffff', { map: t, alphaTest: 0.4, side: THREE.DoubleSide }), { parent: g }); c.position.y = 0.5;
+      roll.visible = false; const lean = new THREE.Group(); lean.rotation.x = LEAN; g.add(lean);
+      const c = this.mesh(new THREE.PlaneGeometry(1.05 * t.image.width / t.image.height, 1.05), artMat(t), { parent: lean }); c.receiveShadow = false; c.position.y = 0.6;
     }));
   }
   // żetony na klapach: otwarta dziura z księżycem albo pułapka
@@ -447,11 +449,11 @@ if (!f.card) {
       const top = this.mesh(new THREE.BoxGeometry(1.94, 0.1, 1.94), mat('#28434d'), { parent: g }); top.position.y = 0.16;
       // współśrodkowe kręgi: tyle świeci, ile wynosi poziom siły
       const rings = Array.from({ length: D.RINGS_MAX }, (_, k) => {
-        const r = 0.44 + k * 0.13;
-        const m = this.mesh(new THREE.RingGeometry(r, r + 0.09, 56), mat('#c3cbc8'), { parent: g, shadow: false });
+        const r = 0.3 + k * 0.1;
+        const m = this.mesh(new THREE.RingGeometry(r, r + 0.072, 56), mat('#c3cbc8'), { parent: g, shadow: false });
         m.rotation.x = -Math.PI / 2; m.position.y = 0.217 + k * 0.001; return m;
       });
-      const count = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.74), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+      const count = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.54), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
       g.add(count); const tg = new THREE.Group(); tg.position.y = 0.225; count.rotation.x = -Math.PI / 2; tg.add(count); g.add(tg); this.turners.push(tg);
       // 6 gniazd na karty ulepszeń: 2 rzędy po 3
       const sockets = p.upgrade_slots.map((_, k) => {
