@@ -139,6 +139,7 @@ export class BoardScene {
           c.fillStyle = '#5a2430'; c.fillRect(0, 0, z, z); c.fillStyle = '#4b3a52'; c.fillRect(9, 9, z - 18, z - 18);
           c.fillStyle = 'rgba(0,0,0,.35)'; [34, 63, 92].forEach((x) => c.fillRect(x, 9, 3, z - 18)); c.fillStyle = '#e0a93b'; c.fillRect(z - 24, z / 2 - 9, 17, 18);
         }) }), { shadow: false });
+        this.skin(PATHS.item('hatch_closed'), (t) => { lid.material.map = t; lid.material.needsUpdate = true; });
         lid.rotation.x = -Math.PI / 2; lid.position.set(r.center[0] + r.hatch[0], FLOOR_Y + 0.006, r.center[1] + r.hatch[1]);
       }
       const [cx, cz] = r.center, inset = (k) => r.poly.map(([x, z]) => [cx + (x - cx) * k, cz + (z - cz) * k]);
@@ -276,6 +277,7 @@ export class BoardScene {
       const [x, z] = [room.center[0] + 0.02, room.center[1] + 1.0];
       const mark = this.mesh(new THREE.CircleGeometry(0.36, 36), new THREE.MeshBasicMaterial({ map: canvasTexture(128, (c, s) => { c.fillStyle = INK; c.fillRect(0, 0, s, s); drawSymbol(c, room.mastery, s, '#ffffff'); }) }), { shadow: false }); mark.receiveShadow = false;
       this.turner(mark, x, FLOOR_Y + 0.02, z);
+      this.skin(PATHS.mark(room.mastery), (t) => { mark.material = new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }); mark.scale.setScalar(1.3); });
       const g = new THREE.Group(); g.position.set(x, FLOOR_Y, z); this.scene.add(g);
       const chip = this.mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.09, 32), rim, { parent: g }), top = this.mesh(new THREE.CircleGeometry(0.32, 32), face, { parent: g, shadow: false }); top.rotation.x = -Math.PI / 2;
       const num = this.mesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }), { parent: g, shadow: false }); num.receiveShadow = false; num.rotation.x = -Math.PI / 2;

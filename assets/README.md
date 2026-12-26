@@ -10,8 +10,9 @@ Listę znalezionych plików pokazuje w grze Menu > Grafiki.
 | `pawns/slot_1` ... `slot_4` | pionek jako stojąca figurka, PNG z przezroczystym tłem, stopy przy dolnej krawędzi | 512x768 |
 | `tokens/mastery` | żeton mistrzostwa (wycinany w koło) | 256x256 |
 | `tokens/goal` | pole celu na końcu ścieżki (koło, PNG z przezroczystym tłem) | 256x256 |
+| `tokens/mark_tea`, `tokens/mark_book` | miejsca z czajnikiem i komiksem (koło, PNG z przezroczystym tłem) | 288x288 |
 | `tokens/courier` (paczka), `tokens/boss_mask`, `tokens/boss_plain`, `tokens/cannon_broken`, `tokens/cannon_fixed` | figurki z przygód 4-6, PNG z przezroczystym tłem | 512x640 |
-| `tokens/hatch_entry`, `tokens/hatch_trap` | otwarta klapa i klapa-pułapka (kwadrat) | 256x256 |
+| `tokens/hatch_closed`, `tokens/hatch_entry`, `tokens/hatch_trap` | zamknięta klapa, otwarta klapa i klapa-pułapka (kwadrat) | 256x256 |
 | `tokens/item_scroll` | zwój z Przygody 1, PNG z przezroczystym tłem | 256x256 |
 | `enemies/enemy_back` | zakryty wróg jako stojąca figurka, PNG z przezroczystym tłem | 512x640 |
 | `enemies/enemy_body`, `enemy_heart`, `enemy_mind` | odkryty wróg (liczbę siły dorysowuje gra) | 512x640 |
