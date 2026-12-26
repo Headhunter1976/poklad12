@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pokład 12: prototyp</title>
+<meta name="theme-color" content="#17303a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "./js/vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<canvas id="view" aria-label="Plansza 3D. Przeciągnij, aby obrócić; rozsuń palce, aby przybliżyć."></canvas>
+
+<header id="top">
+  <div id="chapter_counter"><b id="chapter_name"></b><span id="chapter_pips" role="img"></span></div>
+  <div class="corner">
+    <button id="btn_fix" class="icon" aria-label="Korekta planszy" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg></button>
+    <button id="btn_camera" class="icon" aria-label="Wyśrodkuj widok"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.2"/></svg></button>
+    <button id="btn_menu" class="icon" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+  <div class="track" id="track_progress"></div>
+  <div class="track" id="track_threat"></div>
+</header>
+
+<footer id="bottom">
+  <div id="status_row">
+    <div id="steps"><span id="step_pills"><i>A</i><i>B</i><i>C</i></span><b id="step_name"></b></div>
+    <p id="status" role="status"></p>
+  </div>
+  <div id="slots" role="group" aria-label="Stanowiska"></div>
+  <div id="actions">
+    <button id="btn_undo"><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11H8"/></svg>Cofnij</button>
+    <button id="btn_main" class="main"></button>
+  </div>
+</footer>
+
+<div id="abilities"></div>
+<button id="btn_hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 14.5A6 6 0 1 1 15.5 14.5c-.7.6-1 1.2-1 2h-5c0-.8-.3-1.4-1-2z"/></svg>Co teraz?</button>
+<section id="tip" role="status" hidden><p id="tip_text"></p><button id="tip_ok">Jasne</button></section>
+
+<section id="coach" aria-live="polite" hidden>
+  <div><p id="coach_no"></p><button id="coach_skip">Pomiń</button><button id="coach_next" class="main">Dalej</button></div>
+  <p id="coach_text"></p>
+</section>
+
+<dialog id="dlg_card" aria-labelledby="card_name">
+  <img id="card_art" alt="">
+  <p id="card_no"></p><h2 id="card_name"></h2><p id="card_text"></p><p id="card_note"></p>
+  <button type="button" data-close id="card_btn" class="main">Dalej</button>
+</dialog>
+
+<dialog id="dlg_pick" aria-labelledby="pick_title">
+  <h2 id="pick_title"></h2><p id="pick_text"></p>
+  <div id="pick_list"></div>
+  <button type="button" data-close id="pick_close">Zamknij</button>
+</dialog>
+
+<dialog id="dlg_foe" aria-labelledby="foe_title">
+  <h2 id="foe_title"></h2><p class="sub">Dotknij takiego samego żetonu.</p>
+  <div id="foe_list"></div>
+  <button id="foe_random">Niech aplikacja wylosuje</button>
+</dialog>
+
+<dialog id="dlg_station" aria-labelledby="station_name">
+  <h2 id="station_name"></h2>
+  <div id="rings"><span id="rings_label"></span><button data-ring="-1" class="step" aria-label="Zdejmij tornado">−</button><span id="rings_value"></span><button data-ring="1" class="step" aria-label="Dodaj tornado">+</button></div>
+  <p id="station_hint"></p>
+  <div id="station_slots"></div>
+  <button type="button" data-close class="main">Zamknij</button>
+</dialog>
+
+<dialog id="dlg_setup" aria-labelledby="setup_title">
+  <h2 id="setup_title">Nowa gra</h2>
+  <button id="btn_learn">Pierwszy raz? Samouczek (1 minuta)</button>
+  <fieldset><legend>Przygoda</legend><div id="setup_adventure"></div></fieldset>
+  <fieldset><legend>Kto gra? (2 do 4 stanowisk)</legend><div id="setup_players"></div></fieldset>
+  <fieldset><legend>Kto zaczyna?</legend><div id="setup_first"></div></fieldset>
+  <fieldset><legend>Jak gracie?</legend>
+    <label class="opt"><input type="radio" name="mode" value="digital" checked><span><b>Tylko w telefonie</b>Aplikacja losuje i liczy wszystko.</span></label>
+    <label class="opt"><input type="radio" name="mode" value="companion"><span><b>Z pudełkiem na stole</b>Wskazujesz, co wyszło, i możesz wszystko poprawić.</span></label>
+  </fieldset>
+  <button id="btn_start" class="main">Start</button>
+  <button type="button" data-close id="setup_cancel">Anuluj</button>
+</dialog>
+
+<dialog id="dlg_menu" aria-labelledby="menu_title">
+  <h2 id="menu_title">Menu</h2>
+  <button id="btn_restart">Nowa gra</button>
+  <button id="btn_mode"></button>
+  <button id="btn_learn2">Samouczek</button>
+  <button id="btn_sound"></button>
+  <button id="btn_tips"></button>
+  <details><summary>Skrót zasad</summary><div class="rules" id="rules_story"></div><div class="rules" id="rules_text"></div></details>
+  <details><summary>Grafiki z katalogu assets: <span id="assets_sum"></span></summary><ul id="assets_list"></ul></details>
+  <p id="save_info"></p>
+  <button type="button" data-close class="main">Zamknij</button>
+</dialog>
+
+<p id="fatal" hidden>Ta przeglądarka nie uruchomiła widoku 3D (WebGL). Otwórz stronę w aktualnym Chrome lub Safari.</p>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
