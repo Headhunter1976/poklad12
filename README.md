@@ -26,7 +26,7 @@ Potrzebny jest mały darmowy serwer w Cloudflare. Bez niego gra działa jak zwyk
 2. Cloudflare > D1 SQL database > Create Database: utwórz bazę `poklad12`.
 3. Worker `poklad12` > Bindings > Add binding > D1 database: nazwa zmiennej `DB`, baza `poklad12`.
 4. Worker > Edit code: skasuj wszystko, wklej cały plik `server/worker.js`, naciśnij Deploy.
-5. Otwórz adres Workera. Powinno być „Serwer gry działa”.
+5. Otwórz adres Workera. Powinno być „Serwer gry działa (wersja 2)”.
 6. Wpisz ten adres w `data/server.js` i zaktualizuj repozytorium.
 
 W grze: menu > „Gra na kilku telefonach”. Pokój nieużywany przez 14 dni znika.
@@ -47,6 +47,8 @@ i wszystko na planszy (ołówek u góry) możesz poprawić ręcznie.
 | `data/server.js` | adres serwera do gry na kilku telefonach |
 | `server/worker.js` | serwer pokoi (Cloudflare Worker + D1) |
 | `js/net.js` | łączność z pokojem |
+| `js/talk.js` | szybkie dymki: lista haseł, dymek nad pionkiem i nad wskazanym pokojem |
+| `js/turn.js` | sygnał „Twoja tura”, przypomnienie, powiadomienia, niegasnący ekran |
 | `js/state.js` | silnik tury A, B, C, siła, ulepszenia, UNDO, zapis |
 | `js/scene.js` | widok 3D, kamera, dotyk |
 | `js/assets.js` | loader grafik z zastępczymi bryłami |

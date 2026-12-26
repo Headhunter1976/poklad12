@@ -58,8 +58,8 @@ const numberTexture = (txt, fg, bg) => canvasTexture(128, (c, s) => {
 });
 
 export class BoardScene {
-  constructor(canvas, { onPick }) {
-    this.canvas = canvas; this.onPick = onPick;
+  constructor(canvas, { onPick, onHold }) {
+    this.canvas = canvas; this.onPick = onPick; this.onHold = onHold;
     this.tweens = new Map(); this.dirty = true; this.pickables = [];
     this.turners = [];      // elementy, które obracają się przodem do gracza
 
@@ -554,6 +554,13 @@ if (!f.card) {
     });
     this.dirty = true;
   }
+  // miejsce nad głową pionka na ekranie (dla dymków)
+  above(i) { return this.toScreen(this.pawns[i].g.getWorldPosition(new THREE.Vector3()), 1.9); }
+  aboveRoom(id) { return this.toScreen(this.rooms[id - 1].center.clone(), 0.5); }
+  toScreen(q, lift) {
+    q.y += lift; q.project(this.camera); const top = this.canvas.offsetTop;
+    return { x: (q.x + 1) / 2 * this.w, y: top + (1 - q.y) / 2 * this.h, min: top + 6, max: top + this.h - 6 };
+  }
   hop(pw, key, to, animate) {
     if (pw.to && pw.to.equals(to)) return;
     const from = pw.g.position.clone(); pw.to = to;
@@ -566,6 +573,15 @@ if (!f.card) {
       this.hand.rotation.x = -Math.PI / 2; this.hand.position.y = FLOOR_Y + 0.02; this.hand.receiveShadow = false;
     }
     this.hand.visible = !!id; if (id) this.hand.geometry = this.rooms[id - 1].glow.geometry; this.dirty = true;
+  }
+  // Ktoś z drużyny wskazuje pokój: podłoga i ramka pulsują przez chwilę w jego kolorze.
+  beacon(who, id, color, ms) {
+    const b = (this.beacons ||= {})[who] ||= [0.55, 1].map((opacity, k) => {
+      const m = this.mesh(this.rooms[0].glow.geometry, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }), { shadow: false });
+      m.rotation.x = -Math.PI / 2; m.position.y = FLOOR_Y + 0.022 + k * 0.004 + who * 0.001; m.receiveShadow = false; return m;
+    });
+    b[0].geometry = this.rooms[id - 1].glow.geometry; b[1].geometry = this.rooms[id - 1].frame.geometry; b.forEach((m) => { m.visible = true; });
+    this.tween(`beacon${who}`, ms, (k) => { b[0].material.opacity = calmMotion ? 0.5 : 0.42 + Math.sin(performance.now() / 170) * 0.26; if (k === 1) b.forEach((m) => { m.visible = false; }); });
   }
   // Kamera podjeżdża do pionka, części wyposażenia dolatują po kolei, a potem widok wraca.
   // Dotknięcie planszy kończy pokaz od razu.
@@ -617,14 +633,26 @@ if (!f.card) {
     });
     o.addEventListener('start', () => { this.userMoved = true; });
     const seen = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
-    const ray = new THREE.Raycaster(), pt = new THREE.Vector2(), down = new Map(); let tap = null, ok = false;
+    const ray = new THREE.Raycaster(), pt = new THREE.Vector2(), down = new Map(); let tap = null, ok = false, hold = 0;
     const el = this.canvas;
+    // co jest pod palcem; drugi element: sekcja podłogi, nawet gdy zasłania ją pionek
+    const under = (e) => {
+      const b = el.getBoundingClientRect();
+      pt.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
+      ray.setFromCamera(pt, this.camera);
+      const hits = ray.intersectObjects(this.pickables.filter(seen), true).filter(drawn).map(({ object: o }) => { while (o && !o.userData.pick) o = o.parent; return o?.userData.pick; }).filter(Boolean);
+      return [hits[0], hits.find((h) => h.type === 'room')];
+    };
+    window.addEventListener('pointermove', (e) => { if (hold && tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 10) { clearTimeout(hold); hold = 0; } });
     el.addEventListener('pointerdown', (e) => {
+      clearTimeout(hold); hold = 0;
+      // przytrzymanie palca na pokoju (gra na kilku telefonach); obsłużone przytrzymanie nie jest już kliknięciem
+      if (down.size === 0) hold = setTimeout(() => { hold = 0; if (!tap) return; const [hit, floor] = under(e); if (hit && this.onHold?.(hit, floor)) tap = null; }, 500);
       down.set(e.pointerId, 1); ok = false;
       tap = down.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; // dwa palce to nigdy nie kliknięcie
     });
     const end = (e) => {
-      down.delete(e.pointerId);
+      down.delete(e.pointerId); clearTimeout(hold); hold = 0;
       if (e.type !== 'pointerup' || !tap) { tap = null; return; }
       const moved = Math.hypot(e.clientX - tap.x, e.clientY - tap.y), dt = performance.now() - tap.t; tap = null;
       ok = moved <= 10 && dt <= 600;
@@ -633,12 +661,7 @@ if (!f.card) {
     // trafiałoby jeszcze w przycisk okna, które właśnie się otworzyło.
     el.addEventListener('click', (e) => {
       if (!ok) return; ok = false;
-      const b = el.getBoundingClientRect();
-      pt.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
-      ray.setFromCamera(pt, this.camera);
-      const hits = ray.intersectObjects(this.pickables.filter(seen), true).filter(drawn).map(({ object: o }) => { while (o && !o.userData.pick) o = o.parent; return o?.userData.pick; }).filter(Boolean);
-      // drugi argument: sekcja podłogi pod palcem, nawet gdy zasłania ją pionek
-      if (hits.length) this.onPick(hits[0], hits.find((h) => h.type === 'room'));
+      const [hit, floor] = under(e); if (hit) this.onPick(hit, floor);
     });
     window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
   }

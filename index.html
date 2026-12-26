@@ -40,6 +40,9 @@
 <div id="abilities"></div>
 <button id="btn_hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 14.5A6 6 0 1 1 15.5 14.5c-.7.6-1 1.2-1 2h-5c0-.8-.3-1.4-1-2z"/></svg>Co teraz?</button>
 <button id="btn_room" hidden></button>
+<button id="btn_say" hidden aria-label="Powiedz"><svg viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 10.5h.01M12 10.5h.01M16 10.5h.01"/></svg><span>Powiedz</span></button>
+<button id="btn_point" aria-pressed="false" hidden aria-label="Wskaż"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg><span>Wskaż</span></button>
+<div id="talk" role="log" aria-live="polite"></div>
 <section id="tip" role="status" hidden><p id="tip_text"></p><button id="tip_ok">Jasne</button></section>
 
 <section id="coach" aria-live="polite" hidden>
@@ -106,6 +109,11 @@
   </div>
   <button type="button" data-close class="main" id="room_close">Gramy</button>
 </dialog>
+<dialog id="dlg_say" aria-labelledby="say_title">
+  <h2 id="say_title">Powiedz drużynie</h2>
+  <div id="say_list"></div>
+  <button type="button" data-close>Zamknij</button>
+</dialog>
 <dialog id="dlg_menu" aria-labelledby="menu_title">
   <h2 id="menu_title">Menu</h2>
   <button id="btn_restart">Nowa gra</button>
@@ -113,6 +121,7 @@
   <button id="btn_mode"></button>
   <button id="btn_learn2">Samouczek</button>
   <button id="btn_sound"></button>
+  <button id="btn_notify" hidden></button>
   <button id="btn_tips"></button>
   <button id="btn_fly"></button>
   <details><summary>Skrót zasad</summary><div class="rules" id="rules_story"></div><div class="rules" id="rules_text"></div></details>
@@ -121,6 +130,7 @@
   <button type="button" data-close class="main">Zamknij</button>
 </dialog>
 
+<div id="turn_banner" popover="manual" role="alert" hidden><b></b><span></span></div>
 <p id="fatal" hidden>Ta przeglądarka nie uruchomiła widoku 3D (WebGL). Otwórz stronę w aktualnym Chrome lub Safari.</p>
 <script type="module" src="js/main.js"></script>
 </body>

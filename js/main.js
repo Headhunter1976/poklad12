@@ -4,6 +4,8 @@ import { Game, words } from './state.js';
 import { BoardScene } from './scene.js';
 import { symbolURL, symbolsURL } from './symbols.js';
 import { play, soundOn, toggleSound } from './sound.js';
+import { PHRASES, GROUPS, bubble, clearBubbles } from './talk.js';
+import { turnSignal, turnOver, keepAwake, canNotify, notifyOn, toggleNotify, notifyLabel } from './turn.js';
 import { LESSON, practiceState } from './tutorial.js';
 import { Room } from './net.js';
 import { advise, nextTip, TIPS } from './hints.js';
@@ -14,7 +16,7 @@ let storage = { getItem: () => null, setItem: () => { throw new Error('brak loca
 try { if (window.localStorage) storage = window.localStorage; } catch { /* przeglądarka blokuje zapis */ }
 
 const game = new Game(storage);
-let room = null, hosting = false, turnKey = '', wasMine = true, ruleDue = false;   // pokój do gry na kilku telefonach
+let room = null, hosting = false, turnKey = '', wasMine = true, ruleDue = false, aiming = false;   // pokój do gry na kilku telefonach
 const INK = '#17303a';
 const SHAPES = {
   cone: '<path d="M12 3 21 20H3z"/>', sphere: '<circle cx="12" cy="12" r="9"/>',
@@ -285,7 +287,13 @@ async function finishTurn(ids) {
 }
 
 // ---------- dotyk planszy ----------
+// pokój, w którym stoi dotknięta rzecz (null: stanowisko obok pokładu)
+function roomOf({ type, index }) {
+  const s = game.state; if (type === 'station') return null;
+  return (type === 'enemy' ? s.enemies.find((e) => e.id === index)?.room : type === 'pawn' ? s.slots[index].room : type === 'item' ? s.item?.room : type === 'courier' ? s.courier?.room : type === 'boss' ? s.boss?.room : type === 'cannon' ? D.CANNON_ROOM : D.deck_rooms[index]?.id) ?? null;
+}
 function onPick({ type, index }, floor) {
+  if (aiming) { if (!pointAt({ type, index })) say(AIM_TEXT); return; }
   const s = game.state, foe = type === 'enemy' && s.enemies.find((e) => e.id === index);
   if ((type === 'boss' && !s.boss) || (type === 'courier' && !s.courier)) return;
   if (type === 'station' && coach) return nudge();
@@ -394,13 +402,14 @@ $('btn_fix').onclick = () => { fixing = !fixing; render(game.state); };
 // lot nad chmurami: można zatrzymać, żeby oszczędzać baterię
 const FLY_KEY = 'deck12_fly', flyLabel = () => { $('btn_fly').textContent = `Ruch chmur: ${scene?.flying ? 'włączony' : 'wyłączony'}`; };
 $('btn_fly').onclick = () => { if (!scene) return; scene.flying = !scene.flying; scene.lastSky = performance.now(); try { storage.setItem(FLY_KEY, scene.flying ? '1' : '0'); } catch { /* bez zapisu */ } flyLabel(); };
+$('btn_notify').onclick = async () => { await toggleNotify(); room.eager = notifyOn(); $('btn_notify').textContent = notifyLabel(); };
 $('btn_sound').onclick = () => { toggleSound(); soundLabel(); };
 const soundLabel = () => { $('btn_sound').textContent = `Dźwięki: ${soundOn() ? 'włączone' : 'wyłączone'}`; };
 $('btn_menu').onclick = async () => {
   if (coach) return nudge();
   tipsLabel(); flyLabel(); $('btn_phones').hidden = !room?.available; $('btn_learn2').hidden = !!game.net;
   $('rules_story').innerHTML = [`<p><b>${game.adventure.name}:</b> cel ${game.adventure.goal}, próg zagrożenia ${game.adventure.threat_limit}.</p>`, ...game.activeRules.map((t) => `<p>${t}</p>`)].join('');
-  soundLabel();
+  soundLabel(); $('btn_notify').hidden = !game.net || !canNotify(); $('btn_notify').textContent = notifyLabel();
   $('save_info').textContent = game.saveOk ? game.net ? `Gra zapisuje się w pokoju ${room.code}.` : 'Stan gry zapisuje się sam na tym urządzeniu.' : 'Uwaga: ta przeglądarka nie pozwala na zapis. Po zamknięciu strony gra zniknie.';
   $('btn_mode').textContent = game.companion ? 'Przełącz: tylko w telefonie' : 'Przełącz: z pudełkiem na stole';
   $('assets_sum').textContent = 'sprawdzam…'; $('dlg_menu').showModal();
@@ -586,7 +595,7 @@ function ending(s) {
 }
 
 let scene = null;
-try { scene = new BoardScene($('view'), { onPick }); } catch (e) { console.error(e); $('fatal').hidden = false; }
+try { scene = new BoardScene($('view'), { onPick, onHold: (hit) => pointAt(hit) }); } catch (e) { console.error(e); $('fatal').hidden = false; }
 if (scene) { let off = location.hash === '#test'; try { off ||= storage.getItem(FLY_KEY) === '0'; } catch { /* zostaje włączony */ } if (off) scene.flying = false; }
 game.onChange((s) => render(s));
 render(game.state, false);
@@ -616,21 +625,56 @@ room = new Room(storage, {
   seats() { const k = JSON.stringify(room.seats); if (k === seatKey) return drawRoomPill(); seatKey = k; if (!playing) render(game.state, false); if ($('dlg_room').open) renderRoom(); },
   status() { drawRoomPill(); if ($('dlg_room').open) renderRoom(); },
   gone() { roomGone('Tego pokoju już nie ma. Wracasz do gry na tym telefonie.'); },
+  talk(m) { if (m.kind === 'say' && PHRASES[m.x]) { showSay(m.seat, m.name, m.x); play('say'); } if (m.kind === 'point') { showPoint(m.seat, m.name, m.x); play('point'); } },
   clash() { toast('Ktoś był szybszy, więc pokazuję aktualny stan gry.'); },
 });
 const net = { may: (who) => (who === 'any' ? room.mine.length > 0 : room.may(who)), denied: () => toast(waitText()), send: (state, extra) => room.send(state, extra) };
-function roomGone(text) { room.leave(); game.leaveRoom(); if ($('dlg_room').open) $('dlg_room').close(); toast(text); if (game.fresh) openSetup(); }
+function roomGone(text) { if ($('dlg_say').open) $('dlg_say').close(); room.leave(); game.leaveRoom(); if ($('dlg_room').open) $('dlg_room').close(); toast(text); if (game.fresh) openSetup(); }
 function drawRoomPill() {
   const b = $('btn_room'); b.hidden = !game.net; if (!game.net) return;
   const mine = game.myTurn && room.mine.includes(turnSeat()) && !game.result;
   b.className = !room.online ? 'lost' : mine ? 'mine' : ''; b.textContent = !room.online ? 'Brak połączenia…' : !room.mine.length ? `${room.code}: wybierz postać` : mine ? `${room.code}: twoja tura` : room.code;
 }
 function roomTurn(s) {
-  drawRoomPill(); if (!game.net) { turnKey = ''; return; }
+  drawRoomPill(); $('btn_say').hidden = $('btn_point').hidden = !game.net || !room.mine.length || !!coach; if ($('btn_point').hidden) setAim(false); if (!game.net) clearBubbles(); keepAwake(!!game.net); if (!game.net) { if (turnKey) turnOver(); turnKey = ''; return; }
+  room.eager = notifyOn();
   const key = `${turnSeat()}|${s.offers.length}|${s.step === 'A'}`, mine = room.mine.includes(turnSeat());
-  if (turnKey && key !== turnKey && mine && !wasMine && !game.result) { play('reward'); try { navigator.vibrate?.([90, 60, 90]); } catch { /* brak wibracji */ } say(`Twoja tura, ${room.name || 'graczu'}! ${$('status').textContent}`); }
+  if (turnKey && key !== turnKey && mine && !wasMine && !game.result) {
+    turnSignal(`Twoja tura, ${room.name || 'graczu'}!`, s.offers.length ? 'Wybierz kartę potencjału.' : `${pawn(turnSeat()).name}: ${s.step === 'A' ? 'odkryj kartę rundy' : 'grasz dalej'}.`); say(`Twoja tura, ${room.name || 'graczu'}! ${$('status').textContent}`); }
+  if (!mine || game.result) turnOver();
   turnKey = key; wasMine = mine;
 }
+// ---------- szybkie dymki ----------
+const showSay = (seat, name, x) => bubble($('talk'), () => scene?.above(seat), { key: `s${seat}`, name, text: PHRASES[x], color: pawn(seat).line });
+const talkSeat = () => (room.mine.includes(turnSeat()) ? turnSeat() : room.mine[0]);      // mówi postać, która ma turę, albo pierwsza z twoich
+let saidAt = 0;
+async function sayIt(x) {
+  $('dlg_say').close(); const seat = talkSeat(); if (seat === undefined || Date.now() - saidAt < 1200) return; saidAt = Date.now();
+  showSay(seat, room.name, x); play('say');
+  const ok = await room.talk(seat, 'say', x).catch(() => null);
+  if (!ok) toast(ok === false ? 'Dymki potrzebują nowej wersji serwera (plik poklad12-serwer.js).' : 'Dymek nie doszedł. Sprawdź internet i spróbuj ponownie.');
+}
+$('say_list').replaceChildren(...GROUPS.flatMap(([title, list]) => {
+  const h = document.createElement('h3'); h.textContent = title;
+  return [h, ...list.map((x) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = PHRASES[x]; b.onclick = () => sayIt(x); return b; })];
+}));
+// ---------- wskazywanie pokoju ----------
+const AIM_TEXT = 'Dotknij pokoju, który chcesz pokazać drużynie.';
+function setAim(on) { aiming = on; $('btn_point').setAttribute('aria-pressed', on); }
+function showPoint(seat, name, id) {
+  if (!D.deck_rooms.some((r) => r.id === id)) return;
+  bubble($('talk'), () => scene?.aboveRoom(id), { key: `p${seat}`, name, text: `Tutaj! (${id})`, color: pawn(seat).line }); scene?.beacon(seat, id, pawn(seat).accent, 5000);
+}
+let pointedAt = 0;
+function pointAt(hit) {
+  const id = roomOf(hit); if (!game.net || !room.mine.length || !id) return false;
+  if (aiming) { setAim(false); render(game.state, false); } if (Date.now() - pointedAt < 1200) return true; pointedAt = Date.now();
+  const seat = talkSeat(); showPoint(seat, room.name, id); play('point'); try { navigator.vibrate?.(30); } catch { /* brak wibracji */ }
+  room.talk(seat, 'point', id).catch(() => null).then((ok) => { if (!ok) toast(ok === false ? 'Wskazywanie potrzebuje nowej wersji serwera (plik poklad12-serwer.js).' : 'Wskazanie nie doszło. Sprawdź internet i spróbuj ponownie.'); });
+  return true;
+}
+$('btn_point').onclick = () => { setAim(!aiming); if (aiming) say(AIM_TEXT); else render(game.state, false); };
+$('btn_say').onclick = () => $('dlg_say').showModal();
 function renderRoom() {
   const on = !!game.net; $('room_out').hidden = on; $('room_in').hidden = !on; $('room_close').textContent = on ? (room.mine.length ? 'Gramy' : 'Tylko oglądam') : 'Zamknij'; $('room_close').className = on ? 'main' : '';
   $('room_info').textContent = !on ? 'Każdy gra swoją postacią na własnym telefonie, także na odległość.' : room.online ? 'Pokój gotowy. Podaj innym ten kod:' : 'Brak połączenia z internetem. Próbuję ponownie…';

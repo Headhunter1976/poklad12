@@ -30,6 +30,9 @@ const SOUNDS = {
   support: () => { tone(392, 0, 0.12); tone(523, 0.1, 0.18); },
   clear: () => { noise(0, 0.38, 900, 0.16); [392, 494, 587, 784].forEach((f, i) => tone(f, 0.05 + i * 0.07, 0.18)); },
   reward: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.26)),
+  say: () => { tone(660, 0, 0.08, { type: 'sine', to: 880, vol: 0.14 }); tone(990, 0.09, 0.1, { type: 'sine', vol: 0.1 }); },
+  point: () => { tone(740, 0, 0.09, { type: 'sine', vol: 0.16 }); tone(740, 0.14, 0.09, { type: 'sine', vol: 0.16 }); tone(1110, 0.28, 0.22, { type: 'sine', vol: 0.16 }); },
+  turn: () => { tone(587, 0, 0.5, { type: 'sine', vol: 0.22 }); tone(880, 0.2, 0.7, { type: 'sine', vol: 0.22 }); tone(1175, 0.4, 0.8, { type: 'sine', vol: 0.12 }); },
   win: () => [523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.14, 0.3)),
   lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, i * 0.22, 0.34)),
 };
