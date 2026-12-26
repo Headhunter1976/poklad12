@@ -387,11 +387,14 @@ $('btn_main').onclick = () => (coach && !allowed('main') ? nudge() : mainAction(
 $('btn_undo').onclick = () => { if (coach) nudge(); else game.undo(); };
 $('btn_camera').onclick = () => scene?.home();
 $('btn_fix').onclick = () => { fixing = !fixing; render(game.state); };
+// lot nad chmurami: można zatrzymać, żeby oszczędzać baterię
+const FLY_KEY = 'deck12_fly', flyLabel = () => { $('btn_fly').textContent = `Ruch chmur: ${scene?.flying ? 'włączony' : 'wyłączony'}`; };
+$('btn_fly').onclick = () => { if (!scene) return; scene.flying = !scene.flying; scene.lastSky = performance.now(); try { storage.setItem(FLY_KEY, scene.flying ? '1' : '0'); } catch { /* bez zapisu */ } flyLabel(); };
 $('btn_sound').onclick = () => { toggleSound(); soundLabel(); };
 const soundLabel = () => { $('btn_sound').textContent = `Dźwięki: ${soundOn() ? 'włączone' : 'wyłączone'}`; };
 $('btn_menu').onclick = async () => {
   if (coach) return nudge();
-  tipsLabel();
+  tipsLabel(); flyLabel();
   $('rules_story').innerHTML = [`<p><b>${game.adventure.name}:</b> cel ${game.adventure.goal}, próg zagrożenia ${game.adventure.threat_limit}.</p>`, ...game.activeRules.map((t) => `<p>${t}</p>`)].join('');
   soundLabel();
   $('save_info').textContent = game.saveOk ? 'Stan gry zapisuje się sam na tym urządzeniu.' : 'Uwaga: ta przeglądarka nie pozwala na zapis. Po zamknięciu strony gra zniknie.';
@@ -441,7 +444,7 @@ function openSetup() {
   renderSetup(); $('dlg_menu').close(); $('dlg_setup').showModal();
 }
 $('btn_restart').onclick = openSetup;
-$('btn_start').onclick = () => { fixing = false; game.fresh = false; game.restart({ mode: document.querySelector('[name=mode]:checked').value, players: [...players], first, adventure }); $('dlg_setup').close();
+$('btn_start').onclick = () => { fixing = false; game.fresh = false; game.restart({ mode: document.querySelector('[name=mode]:checked').value, players: [...players], first, adventure }); $('dlg_setup').close(); scene?.flyIn();
   const a = game.adventure.cards[0]; if (a.rule) showCard({ no: game.adventure.name, name: a.name, text: a.rule, note: '', image: symbolURL({ adventure_4: 'foe', adventure_5: 'parcel', adventure_6: 'mask' }[game.adventure.id] || 'goal', INK), art: PATHS.card(a.id) });
 };
 $('btn_learn').onclick = $('btn_learn2').onclick = startLesson;
@@ -574,6 +577,7 @@ function ending(s) {
 
 let scene = null;
 try { scene = new BoardScene($('view'), { onPick }); } catch (e) { console.error(e); $('fatal').hidden = false; }
+if (scene) { let off = location.hash === '#test'; try { off ||= storage.getItem(FLY_KEY) === '0'; } catch { /* zostaje włączony */ } if (off) scene.flying = false; }
 game.onChange((s) => render(s));
 render(game.state, false);
 const fit = () => { document.body.style.setProperty('--foot', `${$('bottom').offsetHeight}px`); document.body.style.setProperty('--head', `${$('top').offsetHeight}px`);

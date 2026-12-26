@@ -1,6 +1,6 @@
 :root { --ink:#17303a; --panel:#eef3f2; --line:#c2cfce; --mute:#4d646b; --progress:#23759c; --threat:#b5442f; --gold:#e8b12c; --accent:#d1483f; color-scheme: light; }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
-html, body { height: 100%; overflow: hidden; background: #9dbfc4; overscroll-behavior: none; position: fixed; inset: 0; }
+html, body { height: 100%; overflow: hidden; background: #6fb0d6; overscroll-behavior: none; position: fixed; inset: 0; }
 body { font: 500 15px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); -webkit-user-select: none; user-select: none; }
 #view { position: absolute; left: 0; top: 0; touch-action: none; display: block; }
 button { font: inherit; font-weight: 650; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }

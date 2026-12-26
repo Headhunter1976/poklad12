@@ -38,6 +38,7 @@ i wszystko na planszy (ołówek u góry) możesz poprawić ręcznie.
 | `js/assets.js` | loader grafik z zastępczymi bryłami |
 | `js/tutorial.js` | teksty i kroki samouczka |
 | `js/hints.js` | podpowiedzi na żywo: teksty i rada „Co teraz?” |
+| `js/sky.js` | niebo, chmury i skrzydła |
 | `js/gear.js` | wyposażenie, które pionek dostaje z kart potencjału |
 | `js/sound.js` | dźwięki tworzone kodem |
 | `js/symbols.js` | proste symbole rysowane kodem |

@@ -5,12 +5,13 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import * as D from '../data/game-data.js';
 import { drawSymbol } from './symbols.js';
 import { loadTexture, PATHS } from './assets.js';
+import { Sky } from './sky.js';
 import { buildGear, fitGear } from './gear.js';
 
 const WALL_H = 0.34, WALL_T = 0.13, DOOR = 0.95;
 const FLOOR_Y = 0.02;
 const RING_H = 0.1;                       // grubość jednego kręgu pod pionkiem
-const INK = '#17303a', SEA = '#9dbfc4';
+const INK = '#17303a', SEA = '#6fb0d6';
 const CORNERS = [[-1.04, -0.9], [1.04, -0.9], [-1.04, 0.9], [1.04, 0.9]]; // miejsce każdego pionka w sekcji
 const STATION_X = [-3.6, -1.2, 1.2, 3.6], STATION_Z = 9.7;
 const FOE_SPOTS = [[0, 0], [1.02, 0], [-1.02, 0], [0, -0.98]];   // miejsca wrogów w sekcji, dalsi piętrzą się
@@ -80,6 +81,8 @@ export class BoardScene {
     this.upgradeSkins = {};
     D.upgrade_cards.forEach((u) => this.skin(PATHS.upgrade(u.id), (t) => { this.upgradeSkins[u.id] = t; if (this.last) this.sync(...this.last, false); }));
     this.setupControls();
+    this.flying = !calmMotion; this.lastTouch = this.lastSky = performance.now();
+    addEventListener('pointerdown', () => { this.lastTouch = performance.now(); }, true);
     const loop = () => { requestAnimationFrame(loop); this.frame(); };
     requestAnimationFrame(loop);
   }
@@ -103,10 +106,7 @@ export class BoardScene {
     const outline = [...right, ...left];
     const hull = this.mesh(new THREE.ExtrudeGeometry(this.polyShape(outline, 1.035), { depth: 1.1, bevelEnabled: false }), mat('#28434d'));
     hull.rotation.x = -Math.PI / 2; hull.position.y = -1.12;
-    const foam = this.mesh(new THREE.ShapeGeometry(this.polyShape(outline, 1.1)), new THREE.MeshBasicMaterial({ color: '#c3dadc' }), { shadow: false });
-    foam.rotation.x = -Math.PI / 2; foam.position.y = -1.1;
-    const sea = this.mesh(new THREE.CircleGeometry(120, 40), new THREE.MeshBasicMaterial({ color: SEA }), { shadow: false });
-    sea.rotation.x = -Math.PI / 2; sea.position.y = -1.14;
+    this.sky = new Sky(this.scene);
   }
 
   buildRooms() {
@@ -654,6 +654,15 @@ if (!f.card) {
     this.wide = wide; this.dirty = true;
   }
   // Ustawia kamerę tak, by cały pokład mieścił się w wolnym miejscu.
+  // Początek gry: widok z daleka na cały statek ze skrzydłami, potem zbliżenie. Dotknięcie kończy przelot.
+  flyIn() {
+    if (calmMotion || !this.flying) return;
+    this.home(); const o = this.controls, cam = this.camera, end = cam.position.clone(), far = end.clone().sub(o.target).multiplyScalar(1.75).add(o.target), keep = o.maxDistance, t0 = performance.now(), T = 2200;
+    o.enabled = false; o.maxDistance = 500;
+    const stop = () => { this.canvas.removeEventListener('pointerdown', stop, true); this.show = null; o.maxDistance = keep; o.enabled = true; this.home(); };
+    this.canvas.addEventListener('pointerdown', stop, true);
+    this.show = () => { const k = Math.min(1, (performance.now() - t0) / T), e = k * k * (3 - 2 * k); cam.position.lerpVectors(far, end, e); cam.lookAt(o.target); this.dirty = true; if (k === 1) stop(); };
+  }
   home() {
     const { w, h } = this, wide = innerWidth > innerHeight, cam = this.camera, o = this.controls;
     const tilt = wide ? 0.62 : 0.5, az = wide ? Math.PI / 2 : 0;
@@ -693,7 +702,11 @@ if (!f.card) {
       if (k === 1) this.tweens.delete(key);
       this.dirty = true;
     }
-    if (!this.dirty) return;   // nic się nie zmieniło: telefon odpoczywa
+    // lot: spokojne 25 klatek na sekundę bez przeliczania cieni; po 3 minutach bez dotyku statek czeka, żeby oszczędzać baterię
+    const sky = this.flying && now - this.lastTouch < 180000 && now - this.lastSky >= 38;
+    if (sky || (this.dirty && this.flying)) { this.sky.update(Math.min(0.1, (now - this.lastSky) / 1000)); this.lastSky = now; }
+    this.renderer.shadowMap.autoUpdate = this.dirty;
+    if (!this.dirty && !sky) return;   // nic się nie zmieniło: telefon odpoczywa
     this.dirty = false;
     const yaw = Math.round(this.controls.getAzimuthalAngle() / (Math.PI / 2)) * (Math.PI / 2);
     this.turners.forEach((g) => { g.rotation.y = yaw; });
