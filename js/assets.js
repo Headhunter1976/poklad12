@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import * as D from '../data/game-data.js';
 
 const two = (n) => String(n).padStart(2, '0');
+// Karty, które dzielą jeden obrazek. Usuń wpis, gdy dodasz karcie własny plik.
+const SHARED = { card_4: 'card_3', ...Object.fromEntries([2, 3, 4, 5, 6].map((n) => [`adventure_${n}_a`, 'adventure_1_a'])) };
 export const PATHS = {
   section: (id) => `sections/section_${two(id)}`,
   pawn: (i) => `pawns/slot_${i + 1}`,
@@ -14,9 +16,9 @@ export const PATHS = {
   entry: (symbol) => `entries/entry_${symbol}`,
   enemy: (id) => `enemies/${id}`,
   upgrade: (id) => `upgrades/${id}`,
-  card: (id) => `cards/${id}`,
+  card: (id) => `cards/${SHARED[id] || id}`,
 };
-export const ALL_ASSETS = [
+export const ALL_ASSETS = [...new Set([
   ...D.deck_rooms.map((r) => PATHS.section(r.id)),
   ...D.slot_profiles.map((_, i) => PATHS.pawn(i)),
   ...D.slot_profiles.map((_, i) => PATHS.station(i)),
@@ -24,8 +26,8 @@ export const ALL_ASSETS = [
   ...['cloud', 'moon', 'double'].map(PATHS.entry),
   PATHS.enemy('enemy_back'), ...D.enemy_aspects.map((a) => PATHS.enemy(`enemy_${a.id}`)),
   ...D.upgrade_cards.map((u) => PATHS.upgrade(u.id)),
-  ...D.round_cards.map((c) => PATHS.card(c.id)), ...D.adventures.flatMap((a) => a.cards.map((c) => PATHS.card(c.id))),
-];
+  ...D.round_cards.map((c) => PATHS.card(c.id)), ...D.adventures.flatMap((a) => a.cards.map((c) => PATHS.card(c.id))), PATHS.card('end_win'), PATHS.card('end_lose'),
+])];
 
 export const status = new Map(); // ścieżka -> adres pliku albo null
 const cache = new Map();

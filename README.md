@@ -28,10 +28,6 @@ git add -A && git commit -m "Nowa wersja" && git push
 W trybie „z pudełkiem na stole” wskazujesz symbole z karty i odkryte żetony, a tory, próg, tornada, karty
 i wszystko na planszy (ołówek u góry) możesz poprawić ręcznie.
 
-## Czego nie ma w instrukcji
-W `data/game-data.js` znacznik `[PUDEŁKO]` oznacza wartości z instrukcji, a `[ZAŁOŻENIE]` wartości robocze:
-- jak idą zakryci wrogowie po karcie D w Przygodzie 3.
-
 ## Co gdzie zmieniać
 | Plik | Co zawiera |
 |---|---|

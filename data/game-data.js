@@ -109,7 +109,7 @@ export const adventures = [
         rule: 'Wrogowie o sile 5 mają pancerz. Nie da się ich pokonać.' },
       { id: 'adventure_3_c', name: 'Karta przygody C', symbols: ['cloud*3', 'moon', 'hatch_trap'], rules: ['trap'],
         rule: 'Pionek, który kończy turę w pokoju z klapą, więzi tam wszystkich wrogów o sile 5. Każdy to 1 pole postępu.' },
-      // [ZAŁOŻENIE] zakryci wrogowie idą szybciej jak reszta, bo ich siły jeszcze nie widać
+      // Zakryci wrogowie idą o 2 kroki jak „wszyscy poza siłą 5”: ich siły jeszcze nie widać
       { id: 'adventure_3_d', name: 'Karta przygody D', symbols: ['cloud*2', 'moon*2'], rules: ['rush'],
         rule: 'Przy symbolu „naprzód” wrogowie idą o 2 kroki, a odkryci wrogowie o sile 5 o 1.' },
     ],

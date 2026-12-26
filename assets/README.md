@@ -17,4 +17,4 @@ Listę znalezionych plików pokazuje w grze Menu > Grafiki.
 | `upgrades/upg_...` (body, heart, mind, duo, crowd, entry, range, moves, jet, walls, freeze, glide, throw, trail, decoy, pull, hammer, bird, swap) | karty potencjału (kwadrat); pełne nazwy pokazuje Menu > Grafiki | 256x256 |
 | `stations/station_1` ... `station_4` | tło stanowiska pod kręgami | 512x512 |
 | `entries/entry_cloud`, `entry_moon`, `entry_double` | symbole wejść (wycinane w koło) | 256x256 |
-| `cards/card_1` ... `card_6`, `cards/adventure_1_b`, `adventure_1_c`, `adventure_2_b` ... `adventure_6_e` | obrazek na karcie rundy i karcie przygody | 512x512 |
+| `cards/card_1` ... `card_6`, `cards/adventure_1_b`, `adventure_1_c`, `adventure_2_b` ... `adventure_6_e`, `end_win`, `end_lose` (koniec gry) | obrazek na karcie rundy i karcie przygody | 512x512 |

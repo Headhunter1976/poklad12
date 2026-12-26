@@ -58,7 +58,7 @@ function rowButton({ title, text = '', symbol, color = INK, art, profile }) {
   if (profile) { b.innerHTML = shape(profile); b.style.setProperty('--c', profile.accent); b.style.setProperty('--l', profile.line); }
   else if (symbol) {
     const img = document.createElement('img'); img.alt = ''; img.src = symbolURL(symbol, '#ffffff', 96); img.style.background = color; b.append(img);
-    if (art) loadImage(art).then((x) => { if (x) img.src = x.src; });
+    if (art) loadImage(art).then((x) => { if (x) { img.src = x.src; img.className = 'art'; } });
   }
   const s = document.createElement('span'), t = document.createElement('b'); t.textContent = title; s.append(t, text); b.append(s);
   return b;
@@ -567,7 +567,7 @@ function render(s, animate = true) {
 function ending(s) {
   const res = game.result;
   if (res && res !== lastResult) {
-    play(res === 'win' ? 'win' : 'lose'); const [name, text, symbol] = ENDINGS[res]; showCard({ no: game.adventure.name, name, text, note: `Postęp ${s.track_progress} z ${game.adventure.goal}, zagrożenie ${s.track_threat} z ${s.threat_marker}.`, image: symbolURL(symbol, INK) });
+    play(res === 'win' ? 'win' : 'lose'); const [name, text, symbol] = ENDINGS[res]; showCard({ no: game.adventure.name, name, text, note: `Postęp ${s.track_progress} z ${game.adventure.goal}, zagrożenie ${s.track_threat} z ${s.threat_marker}.`, image: symbolURL(symbol, INK), art: PATHS.card(res === 'win' ? 'end_win' : res === 'lose_boom' ? 'adventure_4_b' : 'end_lose') });
   }
   lastResult = res;
 }
@@ -586,3 +586,5 @@ if (game.fresh) openSetup();
 
 if (location.protocol === 'https:' && document.querySelector('link[rel=manifest]')) navigator.serviceWorker?.register('sw.js').catch(() => {});
 window.__proto = { game, get scene() { return scene; }, get playing() { return playing; } }; // do podglądu w konsoli
+// obrazki kart wczytane zawczasu, żeby nie migały przy odkrywaniu
+setTimeout(() => ALL_ASSETS.filter((x) => /^(cards|upgrades)/.test(x)).forEach((x) => loadImage(x)), 1500);
